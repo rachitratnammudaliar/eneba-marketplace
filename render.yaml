@@ -12,4 +12,4 @@ services:
       - key: KEY_ENCRYPTION_KEY
         generateValue: true  # Render generates a random 256-bit base64 value: the game-key master key never leaves Render
       - key: FRONTEND_ORIGIN
-        value: https://keynova.vercel.app
+        value: https://keynova-one.vercel.app
