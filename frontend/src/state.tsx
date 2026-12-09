@@ -147,7 +147,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((t: Omit<Toast, 'id'>) => {
     const id = ++toastSeq
     setToasts((cur) => [...cur.slice(-2), { ...t, id }])
-    setTimeout(() => dismiss(id), 5000)
+    // Short-lived so it doesn't sit over the next button; a toast with Undo gets a little longer
+    setTimeout(() => dismiss(id), t.action ? 6000 : 4000)
   }, [dismiss])
   const value = useMemo(() => ({ toasts, show, dismiss }), [toasts, show, dismiss])
   return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>

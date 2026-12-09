@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { api, formatPrice } from '../api'
 import { ErrorBox, Spinner } from '../components'
 import { ShieldIcon } from '../icons'
@@ -34,13 +34,25 @@ export default function Checkout() {
   const { quote, error } = useQuote()
   const navigate = useNavigate()
   const [card, setCard] = useState({ cardNumber: '4242 4242 4242 4242', expiry: '12/30', cvc: '123', name: user?.displayName ?? '' })
-  const [touched, setTouched] = useState(false)
+  type Field = 'name' | 'cardNumber' | 'expiry' | 'cvc'
+  // A field shows its error once you leave it, or once you try to pay
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({})
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
   // One idempotency key per checkout attempt: double clicks or retries can't create two orders
   const idempotencyKey = useRef(crypto.randomUUID())
   // Set once payment succeeds, so emptying the cart doesn't bounce us to /cart before the order page
   const paid = useRef(false)
+  const errorRef = useRef<HTMLDivElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  // On a fresh load the user arrives after the first render, so the name is filled in then
+  useEffect(() => {
+    if (user) setCard((c) => (c.name ? c : { ...c, name: user.displayName }))
+  }, [user])
+
+  // After a failed payment, focus goes to the message so keyboard and screen reader users hear it
+  useEffect(() => { if (payError) errorRef.current?.focus() }, [payError])
 
   if (!ready) return <div className="container center"><Spinner /></div>
   if (!user) return <Navigate to="/login?next=/checkout" replace />
@@ -49,12 +61,17 @@ export default function Checkout() {
   if (!quote) return <div className="container center"><Spinner /></div>
 
   const errors = validate(card)
-  const showError = (k: keyof typeof errors) => (touched ? errors[k] : undefined)
+  const showError = (k: Field) => (touched[k] ? errors[k] : undefined)
 
   const pay = async (e: FormEvent) => {
     e.preventDefault()
-    setTouched(true)
-    if (Object.keys(errors).length > 0) return
+    setTouched({ name: true, cardNumber: true, expiry: true, cvc: true })
+    const firstInvalid = (['name', 'cardNumber', 'expiry', 'cvc'] as const).find((k) => errors[k])
+    if (firstInvalid) {
+      formRef.current?.querySelector<HTMLInputElement>(`#co-${firstInvalid}`)?.focus()
+      return
+    }
+    if (paying) return
     setPaying(true)
     setPayError(null)
     try {
@@ -74,11 +91,13 @@ export default function Checkout() {
     }
   }
 
-  const field = (k: 'name' | 'cardNumber' | 'expiry' | 'cvc', label: string, props: Record<string, unknown>, format: (v: string) => string = (v) => v) => (
+  const field = (k: Field, label: string, props: Record<string, unknown>, format: (v: string) => string = (v) => v) => (
     <label className={showError(k) ? 'has-error' : ''}>
       {label}
       <input
+        id={`co-${k}`}
         value={card[k]}
+        onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
         onChange={(e) => setCard({ ...card, [k]: format(e.target.value) })}
         aria-invalid={!!showError(k)}
         aria-describedby={showError(k) ? `${k}-err` : undefined}
@@ -94,7 +113,7 @@ export default function Checkout() {
     <div className="container checkout">
       <h1>Checkout</h1>
       <div className="cart-grid">
-        <form className="pay-form" onSubmit={pay} noValidate>
+        <form className="pay-form" onSubmit={pay} noValidate ref={formRef}>
           <div className="test-mode">
             <b>Test mode, no real money.</b> Pay with <code>4242 4242 4242 4242</code>, or use <code>4000 0000 0000 0002</code> to see a declined payment. Never enter a real card here.
           </div>
@@ -104,14 +123,18 @@ export default function Checkout() {
             {field('expiry', 'Expiry (MM/YY)', { inputMode: 'numeric', maxLength: 5, placeholder: 'MM/YY' }, formatExpiry)}
             {field('cvc', 'CVC', { inputMode: 'numeric', maxLength: 4 }, (v) => digits(v).slice(0, 4))}
           </div>
-          {payError && <ErrorBox message={payError} />}
-          <button className="btn btn-primary btn-lg full" disabled={paying || !quote.available}>
+          {payError && <div ref={errorRef} tabIndex={-1} className="focus-target"><ErrorBox message={payError} /></div>}
+          {/* Stays focusable while paying (aria-disabled), so focus isn't dropped to the top of the page */}
+          <button className="btn btn-primary btn-lg full" disabled={!quote.available} aria-disabled={paying}>
             {paying ? 'Processing payment…' : `Pay ${formatPrice(quote.total)}`}
           </button>
           <p className="muted small summary-note"><ShieldIcon size={16} />Card details are checked, then discarded. They are never stored or logged.</p>
         </form>
         <aside className="summary" aria-label="Order summary">
-          <h2>Order summary</h2>
+          <div className="summary-head">
+            <h2>Order summary</h2>
+            <Link to="/cart" className="text-link small">Edit cart</Link>
+          </div>
           {quote.lines.filter((l) => !l.missing).map((l) => (
             <div className="summary-row" key={l.offerId}><span>{l.quantity} × {l.title}</span><span className="num">{formatPrice(l.lineTotal)}</span></div>
           ))}

@@ -108,4 +108,6 @@ export interface ProductList {
   total: number
   totalPages: number
   query: string
+  /** Set when the query had no exact match and the results are the closest titles */
+  didYouMean: string | null
 }

@@ -8,6 +8,7 @@ import type { ProductPage } from '../types'
 
 export default function Product() {
   const { slug = '' } = useParams()
+  const [showSoldOut, setShowSoldOut] = useState(false)
   const [data, setData] = useState<ProductPage | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const { add, items } = useCart()
@@ -17,6 +18,7 @@ export default function Product() {
   useEffect(() => {
     setData(null)
     setError(null)
+    setShowSoldOut(false)
     api.get<ProductPage>(`/api/products/${encodeURIComponent(slug)}`).then(setData).catch((e) => setError(e))
     window.scrollTo(0, 0)
   }, [slug])
@@ -28,6 +30,9 @@ export default function Product() {
   const { product: p, offers, similar } = data
   const inStock = offers.filter((o) => o.stock > 0)
   const best = inStock[0]
+  const soldOutOffers = offers.filter((o) => o.stock === 0)
+  // Sold-out sellers sit behind a toggle when someone still has stock, so the table leads with what you can buy
+  const visibleOffers = inStock.length > 0 && !showSoldOut ? inStock : offers
   const inCart = (offerId: number) => items.find((i) => i.offerId === offerId)?.quantity ?? 0
 
   const addToCart = (offerId: number, sellerName: string, then: 'stay' | 'cart') => {
@@ -69,7 +74,7 @@ export default function Product() {
             <div><dt>Type</dt><dd>{p.category}</dd></div>
             {p.genre && <div><dt>Genre</dt><dd>{p.genre}</dd></div>}
             {p.releaseYear && <div><dt>Released</dt><dd>{p.releaseYear}</dd></div>}
-            {p.rating && <div><dt>Rating</dt><dd className="rating-value"><StarIcon size={15} />{p.rating.toFixed(1)} of 5</dd></div>}
+            {p.rating && <div><dt>Rating <span className="demo-tag">demo</span></dt><dd className="rating-value"><StarIcon size={15} />{p.rating.toFixed(1)} of 5</dd></div>}
           </dl>
           <p className="desc">{p.description}</p>
           <div className="region-note">
@@ -97,7 +102,11 @@ export default function Product() {
           ) : (
             <div className="sold-out-box">
               <b>Sold out at every seller</b>
-              <p className="muted">Keys run out when sellers sell their stock. Similar games are below.</p>
+              <p className="muted">Keys run out when sellers sell their stock.</p>
+              <div className="sold-out-actions">
+                {similar.length > 0 && <a className="btn btn-primary full" href="#similar-heading">See similar games</a>}
+                <Link className="btn btn-ghost full" to={`/store?platform=${encodeURIComponent(p.platform)}`}>Browse {p.platform}</Link>
+              </div>
             </div>
           )}
         </div>
@@ -105,7 +114,9 @@ export default function Product() {
 
       <section className="offers" aria-labelledby="offers-heading">
         <div className="offers-head">
-          <h2 id="offers-heading">Compare {offers.length} {offers.length === 1 ? 'seller' : 'sellers'}</h2>
+          <h2 id="offers-heading">{inStock.length > 0
+            ? <>Compare {inStock.length} {inStock.length === 1 ? 'seller' : 'sellers'}</>
+            : <>{offers.length} {offers.length === 1 ? 'seller' : 'sellers'}, all sold out</>}</h2>
           <p className="muted small">Sellers, ratings and sales counts are demo data.</p>
         </div>
         <table className="offer-table">
@@ -113,7 +124,7 @@ export default function Product() {
             <tr><th scope="col">Seller</th><th scope="col">Feedback</th><th scope="col">In stock</th><th scope="col">Price</th><th scope="col"><span className="visually-hidden">Action</span></th></tr>
           </thead>
           <tbody>
-            {offers.map((o) => {
+            {visibleOffers.map((o) => {
               const isBest = best?.id === o.id
               const soldOut = o.stock === 0
               return (
@@ -129,24 +140,30 @@ export default function Product() {
                   <td className="stock">{soldOut ? 'Sold out' : `${o.stock} ${o.stock === 1 ? 'key' : 'keys'}`}</td>
                   <td className="offer-price">
                     <span className="num">{formatPrice(o.price)}</span>
-                    {o.originalPrice && <s className="old-price">{formatPrice(o.originalPrice)}</s>}
+                    {!soldOut && o.originalPrice && <s className="old-price">{formatPrice(o.originalPrice)}</s>}
                   </td>
                   <td className="offer-action">
-                    <button
-                      type="button"
-                      className={`btn small ${isBest ? 'btn-primary' : 'btn-ghost'}`}
-                      disabled={soldOut}
-                      onClick={() => addToCart(o.id, o.seller.name, 'stay')}
-                      aria-label={soldOut ? `${o.seller.name} is sold out` : `Add ${p.title} from ${o.seller.name} to cart`}
-                    >
-                      {soldOut ? 'Sold out' : inCart(o.id) ? `In cart (${inCart(o.id)})` : 'Add to cart'}
-                    </button>
+                    {soldOut ? <span className="sold-out-text">Sold out</span> : (
+                      <button
+                        type="button"
+                        className={`btn small ${isBest ? 'btn-primary' : 'btn-ghost'}`}
+                        onClick={() => addToCart(o.id, o.seller.name, 'stay')}
+                        aria-label={`Add ${p.title} from ${o.seller.name} to cart`}
+                      >
+                        {inCart(o.id) ? `In cart (${inCart(o.id)})` : 'Add to cart'}
+                      </button>
+                    )}
                   </td>
                 </tr>
               )
             })}
           </tbody>
         </table>
+        {inStock.length > 0 && soldOutOffers.length > 0 && (
+          <button type="button" className="text-link offers-more" aria-expanded={showSoldOut} onClick={() => setShowSoldOut((v) => !v)}>
+            {showSoldOut ? 'Hide sold-out sellers' : `Show ${soldOutOffers.length} sold-out ${soldOutOffers.length === 1 ? 'seller' : 'sellers'}`}
+          </button>
+        )}
       </section>
 
       {similar.length > 0 && (

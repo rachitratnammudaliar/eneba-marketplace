@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api, formatPrice } from './api'
-import { CartIcon, CloseIcon, SearchIcon, UserIcon } from './icons'
+import { CartIcon, CheckIcon, CloseIcon, SearchIcon, UserIcon } from './icons'
 import { useAuth, useCart, useToast } from './state'
 import type { ProductCard as Card } from './types'
 
@@ -13,10 +13,33 @@ import type { ProductCard as Card } from './types'
 const REGION_LABEL: Record<string, string> = { GLOBAL: 'Global', EUROPE: 'Europe', 'NORTH AMERICA': 'North America' }
 export const regionLabel = (r: string) => REGION_LABEL[r] ?? r
 
-function monogram(title: string) {
-  const words = title.replace(/['’]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w && !/^(the|of|and)$/i.test(w))
-  return (words[0]?.[0] ?? '') + (words[1]?.[0] ?? '')
+const ROMAN: Record<string, string> = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9' }
+
+// "Hades II" → Ha2, "Baldur's Gate 3" → BG3, "Halo Infinite" → HI, "Assassin's Creed Mirage" → ACM.
+// Release years are skipped ("Cyberpunk 2077" → Cy).
+// A sequel number is kept, so series and sequels don't share a monogram.
+export function monogram(full: string) {
+  // A subtitle after ":" is dropped when the main title alone is two words or more ("Black Myth: Wukong" → BM)
+  const main = full.split(':')[0]
+  const title = main.trim().split(/\s+/).filter((w) => !/^(the|of|and)$/i.test(w)).length >= 2 ? main : full
+  const words = title.replace(/['’]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w && !/^(the|of|and|dlc|\d{4})$/i.test(w))
+  const numAt = words.findIndex((w, i) => i > 0 && (/^\d{1,2}$/.test(w) || w.toLowerCase() in ROMAN))
+  const cap = (w: string) => w.slice(0, 2).charAt(0).toUpperCase() + w.slice(1, 2).toLowerCase()
+  if (numAt > 0) {
+    const num = ROMAN[words[numAt].toLowerCase()] ?? words[numAt]
+    const before = words.slice(0, numAt)
+    const letters = before.length === 1 ? cap(before[0]) : before.map((w) => w[0].toUpperCase()).join('').slice(0, num.length === 1 ? 3 : 2)
+    return letters + num
+  }
+  if (words.length === 1) return cap(words[0])
+  return words.slice(0, words.length >= 3 ? 3 : 2).map((w) => w[0].toUpperCase()).join('')
 }
+
+// Cover hues come from a curated set that stays clear of the purple page and the purple banner,
+// and avoids the muddy olive and brown a random hue can produce.
+// Each pair is [top plane, bottom plane]; the dark bottom plane stays in blue to violet, never brown.
+const HUES: [number, number][] = [[350, 318], [332, 290], [314, 262], [214, 244], [198, 232], [184, 222], [168, 212], [6, 330], [226, 254], [340, 300]]
+const curatedHue = (seed: number) => HUES[Math.abs(Math.round(seed)) % HUES.length]
 
 function coverFace(title: string, category: string) {
   if (category === 'Gift card') {
@@ -33,11 +56,11 @@ function coverFace(title: string, category: string) {
 export function Cover({ coverUrl, title, platform, category = 'Game', size = 'md', showTitle = false }: {
   coverUrl: string; title: string; platform?: string; category?: string; size?: 'sm' | 'md' | 'lg'; showTitle?: boolean
 }) {
-  const hue = coverUrl.startsWith('gradient:') ? Number(coverUrl.slice(9)) : 260
+  const [hue, hue2] = curatedHue(coverUrl.startsWith('gradient:') ? Number(coverUrl.slice(9)) : 0)
   const face = coverFace(title, category)
   const kind = category === 'Gift card' ? 'gift' : category === 'Subscription' ? 'sub' : 'game'
   return (
-    <div className={`cover cover-${size} cover-${kind}`} style={{ '--h': hue } as CSSProperties} aria-hidden="true">
+    <div className={`cover cover-${size} cover-${kind}`} style={{ '--h': hue, '--h2': hue2 } as CSSProperties} aria-hidden="true">
       {platform && size !== 'sm' && <span className="cover-platform">{platform}</span>}
       <span className="cover-big">{face.big}</span>
       {face.small && size !== 'sm' && <span className="cover-small">{face.small}</span>}
@@ -58,7 +81,7 @@ export function PlatformBadge({ platform, region }: { platform: string; region: 
 export function ProductCard({ p }: { p: Card }) {
   return (
     <Link to={`/p/${p.slug}`} className={`card ${p.soldOut ? 'is-sold-out' : ''}`}>
-      <Cover coverUrl={p.coverUrl} title={p.title} platform={p.platform} category={p.category} />
+      <Cover coverUrl={p.coverUrl} title={p.title} category={p.category} />
       <div className="card-body">
         <h3 className="card-title">{p.title}</h3>
         <PlatformBadge platform={p.platform} region={p.region} />
@@ -111,6 +134,9 @@ export function NotFound({ title = 'This key doesn’t unlock anything', text = 
 
 // ---------------- Global search (ARIA combobox) ----------------
 
+/** "The Witcher 3: Wild Hunt GOTY" → "The Witcher 3": enough to recognise, short enough to scan */
+export const shortTitle = (t: string) => t.split(':')[0].replace(/\s+(GOTY|Premium Edition|Deluxe|Prime Status)$/i, '')
+
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value)
   useEffect(() => {
@@ -135,6 +161,8 @@ export function GlobalSearch() {
   const listId = useId()
 
   useEffect(() => setOpen(false), [location.pathname, location.search])
+  // Opening a product is the end of a search, so the box is cleared for the next one
+  useEffect(() => { if (location.pathname.startsWith('/p/')) { setQ(''); setActive(-1) } }, [location.pathname])
 
   // "/" focuses search from anywhere, like most stores and docs sites
   useEffect(() => {
@@ -205,6 +233,7 @@ export function GlobalSearch() {
             if (e.key === 'Escape') { setOpen(false); setActive(-1) }
           }}
           placeholder="Search games, gift cards, subscriptions"
+          title="Press / to search from anywhere"
           aria-label="Search products"
           role="combobox"
           aria-autocomplete="list"
@@ -217,11 +246,11 @@ export function GlobalSearch() {
         <kbd className="search-kbd" aria-hidden="true">/</kbd>
       </form>
       <div className="visually-hidden" aria-live="polite">
-        {expanded ? (results.length ? `${results.length} results${didYouMean ? `, showing results for ${didYouMean}` : ''}` : `No results for ${loaded}`) : ''}
+        {expanded ? (results.length ? `${results.length} results${didYouMean ? `, no exact match, closest is ${shortTitle(didYouMean)}` : ''}` : `No results for ${loaded}`) : ''}
       </div>
       {expanded && (
         <div className="search-dropdown">
-          {didYouMean && <div className="did-you-mean">Showing results for <b>{didYouMean}</b></div>}
+          {didYouMean && <div className="did-you-mean">No exact match for “{loaded}”. Closest: <b>{shortTitle(didYouMean)}</b></div>}
           <ul role="listbox" id={listId} aria-label="Search results">
             {results.map((r, i) => (
               <li key={r.id} role="option" id={optionId(i)} aria-selected={i === active}>
@@ -244,6 +273,7 @@ export function GlobalSearch() {
           ) : (
             <button type="button" className="search-all" onClick={submit}>See all results for “{loaded}”</button>
           )}
+          <div className="search-hint" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> to choose, <kbd>Enter</kbd> to open, <kbd>Esc</kbd> to close</div>
         </div>
       )}
     </div>
@@ -281,7 +311,7 @@ function AccountMenu() {
         aria-label={user ? `Account: ${user.displayName}` : 'Account'}
         onClick={() => setOpen((o) => !o)}
       >
-        <UserIcon />
+        {user ? <span className="avatar-initial" aria-hidden="true">{user.displayName.trim()[0]?.toUpperCase() ?? '?'}</span> : <UserIcon />}
       </button>
       {open && (
         <div className="account-menu" id={menuId}>
@@ -324,8 +354,22 @@ function Toasts() {
 const PLATFORMS = ['Steam', 'Xbox', 'PlayStation', 'Nintendo', 'EA App', 'Ubisoft Connect']
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const { count } = useCart()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // The category bar links differ only by query string, so the active one is worked out here
+  const sp = new URLSearchParams(location.search)
+  const onStore = location.pathname === '/store'
+  const only = (key: string, value: string) => onStore && sp.get(key) === value && [...sp.keys()].every((k) => [key, 'page', 'sort'].includes(k))
+  const activeKey = !onStore ? null
+    : sp.get('sort') === 'discount' && !sp.get('platform') && !sp.get('category') && !sp.get('q') ? 'deals'
+    : PLATFORMS.find((p) => only('platform', p)) ?? (only('category', 'Gift card') ? 'gift' : only('category', 'Subscription') ? 'sub'
+    : ['platform', 'category', 'region', 'q', 'minPrice', 'maxPrice'].some((k) => sp.get(k)) ? null : 'all')
+  const sub = (key: string, to: string, label: string, extra = '') => (
+    <Link key={key} className={`subnav-link ${extra} ${activeKey === key ? 'active' : ''}`} to={to} aria-current={activeKey === key ? 'page' : undefined}>{label}</Link>
+  )
 
   return (
     <>
@@ -352,13 +396,11 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
         <nav className="subnav" aria-label="Categories">
           <div className="subnav-inner">
-            <NavLink to="/store" end className="subnav-link">All products</NavLink>
-            {PLATFORMS.map((p) => (
-              <Link key={p} className="subnav-link" to={`/store?platform=${encodeURIComponent(p)}`}>{p}</Link>
-            ))}
-            <Link className="subnav-link" to="/store?category=Gift%20card">Gift cards</Link>
-            <Link className="subnav-link" to="/store?category=Subscription">Subscriptions</Link>
-            <Link className="subnav-link hot" to="/store?sort=discount">Top deals</Link>
+            {sub('all', '/store', 'All products')}
+            {PLATFORMS.map((p) => sub(p, `/store?platform=${encodeURIComponent(p)}`, p))}
+            {sub('gift', '/store?category=Gift%20card', 'Gift cards')}
+            {sub('sub', '/store?category=Subscription', 'Subscriptions')}
+            {sub('deals', '/store?sort=discount', 'Top deals', 'hot')}
           </div>
         </nav>
       </header>
@@ -372,8 +414,18 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
           <nav className="footer-cols" aria-label="Footer">
             <div><b>Shop</b><Link to="/store">All products</Link><Link to="/store?sort=discount">Top deals</Link><Link to="/store?category=Gift%20card">Gift cards</Link></div>
-            <div><b>Account</b><Link to="/orders">My orders</Link><Link to="/cart">Cart</Link><Link to="/login">Log in</Link></div>
-            <div><b>How it’s built</b><span>Keys encrypted at rest</span><span>Prices set by the server</span><span>No double charges</span></div>
+            <div><b>Account</b><Link to="/orders">My orders</Link><Link to="/cart">Cart</Link>
+              {user
+                ? <button type="button" className="footer-button" onClick={async () => { await logout(); navigate('/') }}>Log out</button>
+                : <Link to="/login">Log in</Link>}
+            </div>
+            <div><b>How it’s built</b>
+              <ul className="built-list">
+                <li><CheckIcon size={15} />Keys encrypted at rest</li>
+                <li><CheckIcon size={15} />Prices set by the server</li>
+                <li><CheckIcon size={15} />No double charges</li>
+              </ul>
+            </div>
           </nav>
         </div>
       </footer>

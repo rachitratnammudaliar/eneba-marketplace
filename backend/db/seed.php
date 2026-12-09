@@ -159,7 +159,6 @@ $blocks = [
     ['deals', 'Top deals', 4, '{}'],
     ['new_releases', 'New releases', 5, '{}'],
     ['platform_picks', 'Best on Xbox', 6, '{"platform":"Xbox"}'],
-    ['platform_picks', 'PlayStation favourites', 7, '{"platform":"PlayStation"}'],
 ];
 foreach ($blocks as [$type, $title, $pos, $config]) {
     Db::exec('INSERT INTO home_blocks (block_type, title, position, config) VALUES (?, ?, ?, ?::jsonb)', [$type, $title, $pos, $config]);

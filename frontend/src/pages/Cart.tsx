@@ -80,7 +80,7 @@ export default function Cart() {
                     <button type="button" onClick={() => setQuantity(l.offerId, l.quantity + 1)} disabled={l.quantity >= Math.min(5, l.stock)} aria-label="One more"><PlusIcon size={16} /></button>
                   </div>
                   <div className="cart-line-price">{formatPrice(l.lineTotal)}</div>
-                  <button type="button" className="icon-button small remove" onClick={() => removeLine(l.offerId, l.title, l.quantity)} aria-label={`Remove ${l.title}`}><CloseIcon size={18} /></button>
+                  <button type="button" className="icon-button small remove" onClick={() => removeLine(l.offerId, l.title, l.quantity)} aria-label={`Remove ${l.title}`}><CloseIcon size={18} /><span className="remove-label" aria-hidden="true">Remove</span></button>
                 </div>
               </li>
             )

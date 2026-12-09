@@ -57,7 +57,7 @@ export function Orders() {
                 </span>
                 <span className="order-total">
                   <span className="num">{formatPrice(o.total, o.currency)}</span>
-                  <span className="status">Paid</span>
+                  <span className="status"><CheckIcon size={14} />Paid</span>
                 </span>
               </Link>
             </li>

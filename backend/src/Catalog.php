@@ -67,6 +67,7 @@ final class Catalog
         $total = (int) ($rows[0]['total'] ?? 0);
 
         Http::publicJson([
+            'didYouMean' => self::suggestion($f['q'], $rows),
             'items' => array_map([self::class, 'card'], $rows),
             'page' => $page,
             'perPage' => $perPage,
@@ -93,12 +94,28 @@ final class Catalog
               LIMIT 8",
             ['q' => $q, 'qlike' => '%' . self::escapeLike($q) . '%']
         );
-        // "Did you mean": the best match when the query itself had a typo
-        $suggestion = null;
-        if ($rows && stripos($rows[0]['title'], $q) === false && (float) $rows[0]['score'] < 0.9) {
-            $suggestion = $rows[0]['title'];
+        Http::publicJson(['items' => array_map([self::class, 'card'], $rows), 'query' => $q, 'didYouMean' => self::suggestion($q, $rows)], 30);
+    }
+
+    /**
+     * "Did you mean": the best-scoring title, but only when no result contains the query
+     * and none scored as an exact or alias match, i.e. the query itself had a typo.
+     */
+    private static function suggestion(string $q, array $rows): ?string
+    {
+        if ($q === '' || !$rows) {
+            return null;
         }
-        Http::publicJson(['items' => array_map([self::class, 'card'], $rows), 'query' => $q, 'didYouMean' => $suggestion], 30);
+        $best = null;
+        foreach ($rows as $r) {
+            if (stripos($r['title'], $q) !== false || (float) $r['score'] >= 0.9) {
+                return null;
+            }
+            if ($best === null || (float) $r['score'] > (float) $best['score']) {
+                $best = $r;
+            }
+        }
+        return $best['title'];
     }
 
     /**

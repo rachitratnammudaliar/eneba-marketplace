@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
-import { ErrorBox, ProductCard, Spinner, regionLabel } from '../components'
+import { ErrorBox, ProductCard, Spinner, regionLabel, shortTitle } from '../components'
 import { CloseIcon, FilterIcon } from '../icons'
 import type { Facets, ProductCard as Card, ProductList } from '../types'
 
@@ -31,6 +31,7 @@ export default function Store() {
   const [drawer, setDrawer] = useState(false)
   const [fallback, setFallback] = useState<Card[]>([])
   const drawerRef = useRef<HTMLDivElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
 
   const q = params.get('q') ?? ''
   const queryString = params.toString()
@@ -53,12 +54,25 @@ export default function Store() {
       .finally(() => setLoading(false))
   }, [queryString])
 
+  // The phone filter drawer is a modal: Tab stays inside it, Escape closes it,
+  // and focus goes back to the Filters button afterwards
   useEffect(() => {
     if (!drawer) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false) }
+    const focusables = () => [...(drawerRef.current?.querySelectorAll<HTMLElement>('button, input, select, a[href]') ?? [])].filter((el) => !el.hasAttribute('disabled'))
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setDrawer(false); return }
+      if (e.key !== 'Tab') return
+      const els = focusables()
+      if (els.length === 0) return
+      const first = els[0], last = els[els.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      else if (!drawerRef.current?.contains(document.activeElement)) { e.preventDefault(); first.focus() }
+    }
     document.addEventListener('keydown', onKey)
-    drawerRef.current?.querySelector<HTMLElement>('input, button')?.focus()
-    return () => document.removeEventListener('keydown', onKey)
+    focusables()[0]?.focus()
+    const toggle = toggleRef.current
+    return () => { document.removeEventListener('keydown', onKey); toggle?.focus() }
   }, [drawer])
 
   const selected = (key: string) => (params.get(key) ?? '').split(',').filter(Boolean)
@@ -98,7 +112,7 @@ export default function Store() {
 
   const filterPanel = (
     <>
-      {facets && (['platform', 'region', 'category'] as const).map((key) => (
+      {facets && (['platform', 'region', 'category'] as const).filter((key) => facets[key].length > 0).map((key) => (
         <fieldset className="filter-group" key={key}>
           <legend>{FACET_LABEL[key]}</legend>
           {facets[key].map((f) => (
@@ -128,9 +142,12 @@ export default function Store() {
         <div>
           <h1>{q ? <>Results for “{q}”</> : selected('platform').length === 1 ? selected('platform')[0] : selected('category').length === 1 ? `${selected('category')[0]}s` : 'All products'}</h1>
           <p className="muted" aria-live="polite">{list ? `${list.total} ${list.total === 1 ? 'product' : 'products'}` : ' '}</p>
+          {list?.didYouMean && (
+            <p className="typo-note">No exact match for “{q}”, so these are the closest titles, led by <b>{shortTitle(list.didYouMean)}</b>.</p>
+          )}
         </div>
         <div className="store-tools">
-          <button type="button" className="btn btn-ghost filters-toggle" onClick={() => setDrawer(true)} aria-expanded={drawer}>
+          <button type="button" ref={toggleRef} className="btn btn-ghost filters-toggle" onClick={() => setDrawer(true)} aria-expanded={drawer}>
             <FilterIcon size={18} />Filters{chips.length > 0 && ` (${chips.length})`}
           </button>
           <label className="sort">

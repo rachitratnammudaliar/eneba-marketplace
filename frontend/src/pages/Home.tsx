@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, formatPrice } from '../api'
 import { Cover, ErrorBox, ProductCard, Spinner } from '../components'
-import { ArrowRight, ChevronLeft, ChevronRight, SearchIcon } from '../icons'
+import { ArrowRight, ChevronLeft, ChevronRight, SearchIcon, TagIcon } from '../icons'
 import type { BannerSlide, HomeBlock, ProductCard as Card, SearchTip } from '../types'
 
 // The homepage knows nothing about its content. It asks the backend for the layout,
@@ -161,9 +161,10 @@ function ProductRowBlock({ block }: { block: HomeBlock }) {
   const scrollable = !(edges.start && edges.end)
 
   return (
-    <section className="row-block" aria-labelledby={`row-${block.id}`}>
+    // The deals row gets its own panel, so the home page isn't five identical strips
+    <section className={`row-block ${block.type === 'deals' ? 'row-deals' : ''}`} aria-labelledby={`row-${block.id}`}>
       <div className="row-head">
-        <h2 id={`row-${block.id}`}>{block.title}</h2>
+        <h2 id={`row-${block.id}`}>{block.type === 'deals' && <TagIcon size={22} />}{block.title}</h2>
         <div className="row-tools">
           <Link to={storeLink} className="text-link">Show all</Link>
           {scrollable && (
