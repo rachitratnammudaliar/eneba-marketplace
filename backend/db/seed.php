@@ -17,6 +17,7 @@ $pdo = Db::pdo();
 $fresh = in_array('--fresh', $argv, true);
 
 if ($fresh) {
+    $pdo->exec('DROP VIEW IF EXISTS product_cards, offer_stock');
     $pdo->exec('DROP TABLE IF EXISTS order_items, orders, banners, home_blocks, game_keys, offers, sellers, products,
                 login_attempts, sessions, users, rate_limits CASCADE');
 }
@@ -137,8 +138,11 @@ foreach ($products as $i => [$title, $platform, $region, $category, $genre, $yea
             'INSERT INTO offers (product_id, seller_id, price_cents, original_price_cents) VALUES (?, ?, ?, ?) RETURNING id',
             [$pid, $shuffled[$s], max(99, $price), $orig !== null && $orig > $price ? $orig : null]
         )['id'];
-        // Some offers are sold out to show stock handling
+        // Some offers are sold out to show stock handling; one product is sold out everywhere
         $stock = mt_rand(0, 9) === 0 ? 0 : mt_rand(3, 12);
+        if ($title === 'Football Manager 2026') {
+            $stock = 0;
+        }
         for ($k = 0; $k < $stock; $k++) {
             $key = implode('-', array_map(fn () => strtoupper(substr(bin2hex(random_bytes(3)), 0, 5)), range(1, 3)));
             [$c, $n] = KeyVault::encrypt($key);
@@ -151,23 +155,26 @@ foreach ($products as $i => [$title, $platform, $region, $category, $genre, $yea
 $blocks = [
     ['banner', 'Featured', 1, '{}'],
     ['bestsellers', 'Bestsellers', 2, '{}'],
-    ['deals', 'Top deals', 3, '{}'],
-    ['new_releases', 'New releases', 4, '{}'],
-    ['platform_picks', 'Best on Xbox', 5, '{"platform":"Xbox"}'],
-    ['platform_picks', 'PlayStation favourites', 6, '{"platform":"PlayStation"}'],
+    ['search_tips', 'Search like a gamer', 3, '{"examples":["gta","cod","bg3","witchr","zelda","fc"]}'],
+    ['deals', 'Top deals', 4, '{}'],
+    ['new_releases', 'New releases', 5, '{}'],
+    ['platform_picks', 'Best on Xbox', 6, '{"platform":"Xbox"}'],
+    ['platform_picks', 'PlayStation favourites', 7, '{"platform":"PlayStation"}'],
 ];
 foreach ($blocks as [$type, $title, $pos, $config]) {
     Db::exec('INSERT INTO home_blocks (block_type, title, position, config) VALUES (?, ?, ?, ?::jsonb)', [$type, $title, $pos, $config]);
 }
 
+// Banners hold no prices: the API adds the live "from" price, so the copy can never go stale.
 $banners = [
-    ['Baldur\'s Gate 3', 'The RPG everyone is talking about — now from €29', 'Shop now', 'baldur-s-gate-3', 'gradient:265'],
-    ['Winter Sale', 'Up to 65% off top games from trusted sellers', 'See deals', 'elden-ring', 'gradient:200'],
-    ['Game Pass Ultimate', 'Hundreds of games, one subscription', 'Get it now', 'xbox-game-pass-ultimate-3-months', 'gradient:120'],
+    // headline, subline, call to action, product slug (or null), store link (or null), hue
+    ["Baldur's Gate 3", 'The RPG everyone is still talking about', 'Compare offers', 'baldur-s-gate-3', null, 'gradient:265'],
+    ['Top deals', 'The biggest discounts from every seller, in one list', 'See all deals', null, '/store?sort=discount', 'gradient:200'],
+    ['Game Pass Ultimate', 'Hundreds of games, one subscription', 'Compare offers', 'xbox-game-pass-ultimate-3-months', null, 'gradient:120'],
 ];
-foreach ($banners as $i => [$headline, $sub, $cta, $slug, $img]) {
-    Db::exec('INSERT INTO banners (headline, subline, cta_label, product_id, image_url, position) VALUES (?, ?, ?, ?, ?, ?)',
-        [$headline, $sub, $cta, $productIds[$slug] ?? null, $img, $i + 1]);
+foreach ($banners as $i => [$headline, $sub, $cta, $slug, $link, $img]) {
+    Db::exec('INSERT INTO banners (headline, subline, cta_label, product_id, link_url, image_url, position) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [$headline, $sub, $cta, $slug ? $productIds[$slug] : null, $link, $img, $i + 1]);
 }
 
 $pdo->commit();

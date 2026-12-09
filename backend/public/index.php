@@ -29,6 +29,7 @@ $routes = [
     ['GET',  '#^/api/home/deals$#',             [Home::class, 'deals']],
     ['GET',  '#^/api/home/new-releases$#',      [Home::class, 'newReleases']],
     ['GET',  '#^/api/home/platform-picks$#',    [Home::class, 'platformPicks']],
+    ['GET',  '#^/api/home/search-tips$#',       [Home::class, 'searchTips']],
 
     // Catalog
     ['GET',  '#^/api/products$#',               [Catalog::class, 'list']],
