@@ -21,8 +21,10 @@ final class Checkout
     private const MAX_LINES = 10;
     private const MAX_QTY = 5;
 
-    // Test cards, like a payment provider's test mode
-    private const DECLINED_CARDS = ['4000000000000002'];
+    // Simulated payment provider in test mode: only published test card numbers are accepted,
+    // so the demo can never receive a real card number.
+    private const APPROVED_TEST_CARDS = ['4242424242424242', '5555555555554444'];
+    private const DECLINED_TEST_CARDS = ['4000000000000002'];
 
     /** POST /api/cart/quote — prices and stock for a cart, computed by the server */
     public static function quote(): void
@@ -254,8 +256,11 @@ final class Checkout
         if (!preg_match('/^\d{3,4}$/', $cvc)) {
             throw new HttpError(422, 'CVC is not valid');
         }
-        if (in_array($number, self::DECLINED_CARDS, true)) {
+        if (in_array($number, self::DECLINED_TEST_CARDS, true)) {
             throw new HttpError(402, 'Payment declined by the (simulated) bank. Try card 4242 4242 4242 4242.');
+        }
+        if (!in_array($number, self::APPROVED_TEST_CARDS, true)) {
+            throw new HttpError(422, 'Test mode: use card 4242 4242 4242 4242 (never enter a real card here).');
         }
     }
 
