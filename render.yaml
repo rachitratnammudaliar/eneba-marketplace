@@ -3,12 +3,13 @@ services:
     name: keynova-api
     runtime: docker
     rootDir: backend
+    region: frankfurt        # same region as the Neon database
     plan: free
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
-        sync: false          # paste the Neon connection string (with ?sslmode=require)
+        sync: false          # Neon connection string (direct, with ?sslmode=require), entered in the Render dashboard
       - key: KEY_ENCRYPTION_KEY
-        sync: false          # php -r 'echo base64_encode(random_bytes(32));'
+        generateValue: true  # Render generates a random 256-bit base64 value: the game-key master key never leaves Render
       - key: FRONTEND_ORIGIN
-        sync: false          # e.g. https://keynova.vercel.app
+        value: https://keynova.vercel.app
