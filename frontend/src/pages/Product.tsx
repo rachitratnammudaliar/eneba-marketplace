@@ -1,114 +1,169 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, formatPrice } from '../api'
-import { Cover, ErrorBox, PlatformBadge, ProductCard, Spinner } from '../components'
-import { useCart } from '../state'
+import { ApiError, api, formatPrice } from '../api'
+import { Cover, ErrorBox, NotFound, PlatformBadge, ProductCard, Spinner, regionLabel } from '../components'
+import { BoltIcon, CheckIcon, GlobeIcon, ShieldIcon, StarIcon } from '../icons'
+import { useCart, useToast } from '../state'
 import type { ProductPage } from '../types'
 
 export default function Product() {
   const { slug = '' } = useParams()
   const [data, setData] = useState<ProductPage | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [added, setAdded] = useState<number | null>(null)
-  const { add } = useCart()
+  const [error, setError] = useState<ApiError | null>(null)
+  const { add, items } = useCart()
+  const { show } = useToast()
   const navigate = useNavigate()
 
   useEffect(() => {
     setData(null)
     setError(null)
-    api.get<ProductPage>(`/api/products/${encodeURIComponent(slug)}`).then(setData).catch((e) => setError(e.message))
+    api.get<ProductPage>(`/api/products/${encodeURIComponent(slug)}`).then(setData).catch((e) => setError(e))
     window.scrollTo(0, 0)
   }, [slug])
 
-  if (error) return <div className="container"><ErrorBox message={error} /></div>
+  if (error?.status === 404) return <NotFound title="This game isn’t in the store" text="It may have been removed, or the link has a typo. Search for it or browse everything we have." />
+  if (error) return <div className="container"><ErrorBox message={error.message} /></div>
   if (!data) return <div className="container center"><Spinner /></div>
 
   const { product: p, offers, similar } = data
-  const best = offers.find((o) => o.stock > 0)
+  const inStock = offers.filter((o) => o.stock > 0)
+  const best = inStock[0]
+  const inCart = (offerId: number) => items.find((i) => i.offerId === offerId)?.quantity ?? 0
 
-  const buy = (offerId: number, goToCart: boolean) => {
+  const addToCart = (offerId: number, sellerName: string, then: 'stay' | 'cart') => {
     add(offerId)
-    setAdded(offerId)
-    if (goToCart) navigate('/cart')
+    if (then === 'cart') {
+      navigate('/cart')
+      return
+    }
+    show({ message: `${p.title} from ${sellerName} added to your cart`, link: { label: 'View cart', to: '/cart' } })
   }
+
+  const buyBox = best && (
+    <>
+      <div className="buy-label">Best price, from <b>{best.seller.name}</b></div>
+      <div className="buy-price">{formatPrice(best.price)}</div>
+      {best.originalPrice && (
+        <div className="buy-was">
+          <s className="old-price">{formatPrice(best.originalPrice)}</s>
+          <span className="discount">−{Math.round((1 - best.price / best.originalPrice) * 100)}%</span>
+        </div>
+      )}
+    </>
+  )
 
   return (
     <div className="container product">
-      <nav className="crumbs"><Link to="/">Home</Link> / <Link to={`/store?platform=${encodeURIComponent(p.platform)}`}>{p.platform}</Link> / <span>{p.title}</span></nav>
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <Link to="/">Home</Link><span aria-hidden="true">/</span>
+        <Link to={`/store?platform=${encodeURIComponent(p.platform)}`}>{p.platform}</Link><span aria-hidden="true">/</span>
+        <span aria-current="page">{p.title}</span>
+      </nav>
 
       <div className="product-top">
-        <Cover coverUrl={p.coverUrl} title={p.title} platform={p.platform} size="lg" />
+        <Cover coverUrl={p.coverUrl} title={p.title} platform={p.platform} category={p.category} size="lg" showTitle />
         <div className="product-info">
           <h1>{p.title}</h1>
           <PlatformBadge platform={p.platform} region={p.region} />
-          <ul className="facts">
-            <li><span>Type</span>{p.category}</li>
-            {p.genre && <li><span>Genre</span>{p.genre}</li>}
-            {p.releaseYear && <li><span>Released</span>{p.releaseYear}</li>}
-            {p.rating && <li><span>Rating</span>★ {p.rating.toFixed(1)} / 5</li>}
-            <li><span>Works in</span>{p.region === 'GLOBAL' ? 'All countries' : p.region}</li>
-          </ul>
+          <dl className="facts">
+            <div><dt>Type</dt><dd>{p.category}</dd></div>
+            {p.genre && <div><dt>Genre</dt><dd>{p.genre}</dd></div>}
+            {p.releaseYear && <div><dt>Released</dt><dd>{p.releaseYear}</dd></div>}
+            {p.rating && <div><dt>Rating</dt><dd className="rating-value"><StarIcon size={15} />{p.rating.toFixed(1)} of 5</dd></div>}
+          </dl>
           <p className="desc">{p.description}</p>
+          <div className="region-note">
+            <GlobeIcon size={18} />
+            <p>{p.region === 'GLOBAL'
+              ? 'Global key: activates on a ' + p.platform + ' account in any country.'
+              : `${regionLabel(p.region)} key: activates only on ${p.platform} accounts registered in ${regionLabel(p.region)}.`}</p>
+          </div>
         </div>
 
         <div className="buy-box">
           {best ? (
             <>
-              <div className="muted">Best price from <b>{best.seller.name}</b></div>
-              <div className="buy-price">{formatPrice(best.price)}</div>
-              {best.originalPrice && <div className="old-price">{formatPrice(best.originalPrice)} <span className="discount">-{Math.round((1 - best.price / best.originalPrice) * 100)}%</span></div>}
-              <button className="btn btn-primary full" onClick={() => buy(best.id, true)}>Buy now</button>
-              <button className="btn btn-ghost full" onClick={() => buy(best.id, false)}>{added === best.id ? 'Added ✓' : 'Add to cart'}</button>
+              {buyBox}
+              <button type="button" className="btn btn-primary btn-lg full" onClick={() => addToCart(best.id, best.seller.name, 'cart')}>Buy now</button>
+              <button type="button" className="btn btn-ghost full" onClick={() => addToCart(best.id, best.seller.name, 'stay')}>
+                {inCart(best.id) ? `In cart (${inCart(best.id)}), add one more` : 'Add to cart'}
+              </button>
               <ul className="assurances">
-                <li>Instant digital delivery</li>
-                <li>Key encrypted until you buy it</li>
-                <li>{offers.length} sellers compete on price</li>
+                <li><BoltIcon size={16} />Key delivered the moment you pay</li>
+                <li><ShieldIcon size={16} />Stored encrypted until it’s yours</li>
+                <li><CheckIcon size={16} />{inStock.length} {inStock.length === 1 ? 'seller has' : 'sellers have'} it in stock</li>
               </ul>
             </>
           ) : (
-            <div className="muted">Out of stock at every seller right now.</div>
+            <div className="sold-out-box">
+              <b>Sold out at every seller</b>
+              <p className="muted">Keys run out when sellers sell their stock. Similar games are below.</p>
+            </div>
           )}
         </div>
       </div>
 
-      <section className="offers">
-        <h2>Offers from {offers.length} sellers</h2>
-        <div className="offer-table" role="table">
-          <div className="offer-row head" role="row">
-            <span role="columnheader">Seller</span>
-            <span role="columnheader">Rating</span>
-            <span role="columnheader">Stock</span>
-            <span role="columnheader">Price</span>
-            <span />
-          </div>
-          {offers.map((o, n) => (
-            <div className={`offer-row ${o.stock === 0 ? 'sold-out' : ''}`} role="row" key={o.id}>
-              <span role="cell" className="seller">
-                <span className="seller-avatar">{o.seller.name[0]}</span>
-                <span><b>{o.seller.name}</b><small>{o.seller.sales.toLocaleString('en')} sales</small></span>
-                {n === 0 && o.stock > 0 && <span className="tag">Best price</span>}
-              </span>
-              <span role="cell" className="rating">{o.seller.rating.toFixed(1)}% positive</span>
-              <span role="cell">{o.stock > 0 ? `${o.stock} keys` : 'Sold out'}</span>
-              <span role="cell" className="offer-price">
-                {formatPrice(o.price)}
-                {o.originalPrice && <small className="old-price">{formatPrice(o.originalPrice)}</small>}
-              </span>
-              <span role="cell">
-                <button className="btn btn-primary small" disabled={o.stock === 0} onClick={() => buy(o.id, false)}>
-                  {added === o.id ? 'Added ✓' : 'Add to cart'}
-                </button>
-              </span>
-            </div>
-          ))}
+      <section className="offers" aria-labelledby="offers-heading">
+        <div className="offers-head">
+          <h2 id="offers-heading">Compare {offers.length} {offers.length === 1 ? 'seller' : 'sellers'}</h2>
+          <p className="muted small">Sellers, ratings and sales counts are demo data.</p>
         </div>
+        <table className="offer-table">
+          <thead>
+            <tr><th scope="col">Seller</th><th scope="col">Feedback</th><th scope="col">In stock</th><th scope="col">Price</th><th scope="col"><span className="visually-hidden">Action</span></th></tr>
+          </thead>
+          <tbody>
+            {offers.map((o) => {
+              const isBest = best?.id === o.id
+              const soldOut = o.stock === 0
+              return (
+                <tr key={o.id} className={soldOut ? 'sold-out' : isBest ? 'best' : ''}>
+                  <th scope="row" className="seller">
+                    <span className="seller-avatar" aria-hidden="true">{o.seller.name[0]}</span>
+                    <span>
+                      <span className="seller-name">{o.seller.name}{isBest && <span className="tag">Best price</span>}</span>
+                      <small>{o.seller.sales.toLocaleString('en')} sales</small>
+                    </span>
+                  </th>
+                  <td className="rating">{o.seller.rating.toFixed(1)}% positive</td>
+                  <td className="stock">{soldOut ? 'Sold out' : `${o.stock} ${o.stock === 1 ? 'key' : 'keys'}`}</td>
+                  <td className="offer-price">
+                    <span className="num">{formatPrice(o.price)}</span>
+                    {o.originalPrice && <s className="old-price">{formatPrice(o.originalPrice)}</s>}
+                  </td>
+                  <td className="offer-action">
+                    <button
+                      type="button"
+                      className={`btn small ${isBest ? 'btn-primary' : 'btn-ghost'}`}
+                      disabled={soldOut}
+                      onClick={() => addToCart(o.id, o.seller.name, 'stay')}
+                      aria-label={soldOut ? `${o.seller.name} is sold out` : `Add ${p.title} from ${o.seller.name} to cart`}
+                    >
+                      {soldOut ? 'Sold out' : inCart(o.id) ? `In cart (${inCart(o.id)})` : 'Add to cart'}
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       </section>
 
       {similar.length > 0 && (
-        <section className="row-block">
-          <div className="row-head"><h2>You may also like</h2></div>
+        <section className="row-block" aria-labelledby="similar-heading">
+          <div className="row-head"><h2 id="similar-heading">You may also like</h2></div>
           <div className="row">{similar.map((s) => <ProductCard key={s.id} p={s} />)}</div>
         </section>
+      )}
+
+      {best && (
+        <div className="mobile-buy-bar">
+          <div>
+            <div className="mobile-buy-price">{formatPrice(best.price)}</div>
+            <div className="muted small">from {best.seller.name}</div>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => addToCart(best.id, best.seller.name, 'cart')}>Buy now</button>
+        </div>
       )}
     </div>
   )

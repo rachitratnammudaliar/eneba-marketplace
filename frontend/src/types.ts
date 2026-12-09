@@ -7,10 +7,11 @@ export interface ProductCard {
   category: string
   coverUrl: string
   rating: number | null
-  price: number
+  price: number | null
   originalPrice: number | null
   discountPercent: number | null
   offerCount: number
+  soldOut: boolean
 }
 
 export interface ProductPage {
@@ -42,7 +43,7 @@ export interface Offer {
 
 export interface HomeBlock {
   id: number
-  type: 'banner' | 'bestsellers' | 'deals' | 'new_releases' | 'platform_picks'
+  type: 'banner' | 'bestsellers' | 'deals' | 'new_releases' | 'platform_picks' | 'search_tips'
   title: string
   endpoint: string
 }
@@ -53,7 +54,14 @@ export interface BannerSlide {
   subline: string
   ctaLabel: string
   imageUrl: string
-  productSlug: string | null
+  href: string
+  fromPrice: number | null
+}
+
+export interface SearchTip {
+  query: string
+  finds: string
+  slug: string
 }
 
 export interface User {

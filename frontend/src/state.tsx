@@ -121,3 +121,40 @@ export function useCart() {
   if (!ctx) throw new Error('useCart outside CartProvider')
   return ctx
 }
+
+// ---------------- Toasts ----------------
+// One polite live region for short confirmations ("Added to cart", "Removed · Undo").
+
+export interface Toast {
+  id: number
+  message: string
+  action?: { label: string; onClick: () => void }
+  link?: { label: string; to: string }
+}
+
+interface ToastState {
+  toasts: Toast[]
+  show: (t: Omit<Toast, 'id'>) => void
+  dismiss: (id: number) => void
+}
+
+const ToastContext = createContext<ToastState | null>(null)
+let toastSeq = 0
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const dismiss = useCallback((id: number) => setToasts((cur) => cur.filter((t) => t.id !== id)), [])
+  const show = useCallback((t: Omit<Toast, 'id'>) => {
+    const id = ++toastSeq
+    setToasts((cur) => [...cur.slice(-2), { ...t, id }])
+    setTimeout(() => dismiss(id), 5000)
+  }, [dismiss])
+  const value = useMemo(() => ({ toasts, show, dismiss }), [toasts, show, dismiss])
+  return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>
+}
+
+export function useToast() {
+  const ctx = useContext(ToastContext)
+  if (!ctx) throw new Error('useToast outside ToastProvider')
+  return ctx
+}

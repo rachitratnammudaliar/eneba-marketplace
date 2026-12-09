@@ -1,6 +1,6 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
-import { Layout } from './components'
-import { AuthProvider, CartProvider } from './state'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { Layout, NotFound } from './components'
+import { AuthProvider, CartProvider, ToastProvider } from './state'
 import Home from './pages/Home'
 import Store from './pages/Store'
 import Product from './pages/Product'
@@ -14,6 +14,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
+          <ToastProvider>
           <Layout>
             <Routes>
               <Route path="/" element={<Home />} />
@@ -25,9 +26,10 @@ export default function App() {
               <Route path="/orders/:id" element={<OrderPage />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
-              <Route path="*" element={<div className="container empty"><h1>Page not found</h1><Link className="btn btn-primary" to="/">Go home</Link></div>} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </Layout>
+          </ToastProvider>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>

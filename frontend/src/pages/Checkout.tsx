@@ -3,8 +3,30 @@ import type { FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api, formatPrice } from '../api'
 import { ErrorBox, Spinner } from '../components'
+import { ShieldIcon } from '../icons'
 import { useAuth, useCart } from '../state'
 import { useQuote } from './Cart'
+
+// Card fields are formatted as you type and checked before sending. The server checks them
+// again and, in this demo, only accepts published test card numbers.
+
+const digits = (s: string) => s.replace(/\D/g, '')
+const formatCard = (s: string) => digits(s).slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 ')
+const formatExpiry = (s: string) => {
+  const d = digits(s).slice(0, 4)
+  return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d
+}
+
+function validate(card: { name: string; cardNumber: string; expiry: string; cvc: string }) {
+  const errors: Partial<Record<keyof typeof card, string>> = {}
+  if (card.name.trim().length < 2) errors.name = 'Enter the name on the card.'
+  if (!/^\d{13,19}$/.test(digits(card.cardNumber))) errors.cardNumber = 'Card numbers have 13 to 19 digits.'
+  const m = card.expiry.match(/^(\d{2})\/(\d{2})$/)
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) errors.expiry = 'Use MM/YY, for example 12/30.'
+  else if (new Date(2000 + Number(m[2]), Number(m[1])) <= new Date()) errors.expiry = 'This card has expired.'
+  if (!/^\d{3,4}$/.test(card.cvc)) errors.cvc = 'The CVC is the 3 or 4 digits on the back.'
+  return errors
+}
 
 export default function Checkout() {
   const { user, ready } = useAuth()
@@ -12,6 +34,7 @@ export default function Checkout() {
   const { quote, error } = useQuote()
   const navigate = useNavigate()
   const [card, setCard] = useState({ cardNumber: '4242 4242 4242 4242', expiry: '12/30', cvc: '123', name: user?.displayName ?? '' })
+  const [touched, setTouched] = useState(false)
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
   // One idempotency key per checkout attempt: double clicks or retries can't create two orders
@@ -25,8 +48,13 @@ export default function Checkout() {
   if (error) return <div className="container"><ErrorBox message={error} /></div>
   if (!quote) return <div className="container center"><Spinner /></div>
 
+  const errors = validate(card)
+  const showError = (k: keyof typeof errors) => (touched ? errors[k] : undefined)
+
   const pay = async (e: FormEvent) => {
     e.preventDefault()
+    setTouched(true)
+    if (Object.keys(errors).length > 0) return
     setPaying(true)
     setPayError(null)
     try {
@@ -46,33 +74,49 @@ export default function Checkout() {
     }
   }
 
+  const field = (k: 'name' | 'cardNumber' | 'expiry' | 'cvc', label: string, props: Record<string, unknown>, format: (v: string) => string = (v) => v) => (
+    <label className={showError(k) ? 'has-error' : ''}>
+      {label}
+      <input
+        value={card[k]}
+        onChange={(e) => setCard({ ...card, [k]: format(e.target.value) })}
+        aria-invalid={!!showError(k)}
+        aria-describedby={showError(k) ? `${k}-err` : undefined}
+        autoComplete="off"
+        required
+        {...props}
+      />
+      {showError(k) && <span className="field-error" id={`${k}-err`}>{showError(k)}</span>}
+    </label>
+  )
+
   return (
     <div className="container checkout">
       <h1>Checkout</h1>
       <div className="cart-grid">
-        <form className="pay-form" onSubmit={pay}>
+        <form className="pay-form" onSubmit={pay} noValidate>
           <div className="test-mode">
-            <b>Test mode.</b> No real money. Use <code>4242 4242 4242 4242</code> to pay, or <code>4000 0000 0000 0002</code> to see a declined payment.
-            Never enter a real card.
+            <b>Test mode, no real money.</b> Pay with <code>4242 4242 4242 4242</code>, or use <code>4000 0000 0000 0002</code> to see a declined payment. Never enter a real card here.
           </div>
-          <label>Name on card<input value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} autoComplete="off" maxLength={60} /></label>
-          <label>Card number<input value={card.cardNumber} onChange={(e) => setCard({ ...card, cardNumber: e.target.value })} inputMode="numeric" autoComplete="off" maxLength={23} /></label>
+          {field('name', 'Name on card', { maxLength: 60 })}
+          {field('cardNumber', 'Card number', { inputMode: 'numeric', maxLength: 23 }, formatCard)}
           <div className="two">
-            <label>Expiry (MM/YY)<input value={card.expiry} onChange={(e) => setCard({ ...card, expiry: e.target.value })} autoComplete="off" maxLength={5} /></label>
-            <label>CVC<input value={card.cvc} onChange={(e) => setCard({ ...card, cvc: e.target.value })} inputMode="numeric" autoComplete="off" maxLength={4} /></label>
+            {field('expiry', 'Expiry (MM/YY)', { inputMode: 'numeric', maxLength: 5, placeholder: 'MM/YY' }, formatExpiry)}
+            {field('cvc', 'CVC', { inputMode: 'numeric', maxLength: 4 }, (v) => digits(v).slice(0, 4))}
           </div>
           {payError && <ErrorBox message={payError} />}
-          <button className="btn btn-primary full" disabled={paying || !quote.available}>
-            {paying ? 'Processing…' : `Pay ${formatPrice(quote.total)}`}
+          <button className="btn btn-primary btn-lg full" disabled={paying || !quote.available}>
+            {paying ? 'Processing payment…' : `Pay ${formatPrice(quote.total)}`}
           </button>
+          <p className="muted small summary-note"><ShieldIcon size={16} />Card details are checked, then discarded. They are never stored or logged.</p>
         </form>
-        <aside className="summary">
+        <aside className="summary" aria-label="Order summary">
           <h2>Order summary</h2>
           {quote.lines.filter((l) => !l.missing).map((l) => (
-            <div className="summary-row" key={l.offerId}><span>{l.quantity} × {l.title}</span><span>{formatPrice(l.lineTotal)}</span></div>
+            <div className="summary-row" key={l.offerId}><span>{l.quantity} × {l.title}</span><span className="num">{formatPrice(l.lineTotal)}</span></div>
           ))}
-          <div className="summary-row total"><span>Total</span><span>{formatPrice(quote.total)}</span></div>
-          <p className="muted small">Keys are delivered instantly to your account after payment.</p>
+          <div className="summary-row total"><span>Total</span><span className="num">{formatPrice(quote.total)}</span></div>
+          <p className="muted small">Your keys appear on the next screen the moment the payment goes through.</p>
         </aside>
       </div>
     </div>
