@@ -53,8 +53,10 @@ function coverFace(title: string, category: string) {
   return { big: monogram(title), small: category === 'DLC' ? 'Add-on' : '' }
 }
 
-export function Cover({ coverUrl, imageUrl, title, platform, category = 'Game', size = 'md', showTitle = false }: {
+export function Cover({ coverUrl, imageUrl, title, platform, category = 'Game', size = 'md', showTitle = false, priority = false }: {
   coverUrl: string; imageUrl?: string | null; title: string; platform?: string; category?: string; size?: 'sm' | 'md' | 'lg'; showTitle?: boolean
+  /** Above-the-fold art (first cards, product page): loaded right away, as it is likely the largest paint */
+  priority?: boolean
 }) {
   // Official artwork when the store has it; if it fails to load, the typographic cover is still underneath
   const [artFailed, setArtFailed] = useState(false)
@@ -69,7 +71,8 @@ export function Cover({ coverUrl, imageUrl, title, platform, category = 'Game', 
           className="cover-art"
           src={imageUrl!}
           alt=""
-          loading={size === 'lg' ? 'eager' : 'lazy'}
+          loading={priority || size === 'lg' ? 'eager' : 'lazy'}
+          fetchPriority={priority || size === 'lg' ? 'high' : 'auto'}
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setArtFailed(true)}
@@ -92,10 +95,10 @@ export function PlatformBadge({ platform, region }: { platform: string; region: 
   )
 }
 
-export function ProductCard({ p }: { p: Card }) {
+export function ProductCard({ p, priority = false }: { p: Card; priority?: boolean }) {
   return (
     <Link to={`/p/${p.slug}`} className={`card ${p.soldOut ? 'is-sold-out' : ''}`}>
-      <Cover coverUrl={p.coverUrl} imageUrl={p.imageUrl} title={p.title} category={p.category} />
+      <Cover coverUrl={p.coverUrl} imageUrl={p.imageUrl} title={p.title} category={p.category} priority={priority} />
       <div className="card-body">
         <h3 className="card-title">{p.title}</h3>
         <PlatformBadge platform={p.platform} region={p.region} />

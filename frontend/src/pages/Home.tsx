@@ -177,7 +177,7 @@ function ProductRowBlock({ block }: { block: HomeBlock }) {
         </div>
       </div>
       <div className="row" ref={row} onScroll={measure}>
-        {data ? data.items.map((p) => <ProductCard key={p.id} p={p} />) :
+        {data ? data.items.map((p, i) => <ProductCard key={p.id} p={p} priority={block.type === 'bestsellers' && i < 4} />) :
           Array.from({ length: 6 }, (_, n) => <div key={n} className="card skeleton" />)}
       </div>
     </section>
