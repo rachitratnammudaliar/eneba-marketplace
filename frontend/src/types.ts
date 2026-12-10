@@ -6,6 +6,8 @@ export interface ProductCard {
   region: string
   category: string
   coverUrl: string
+  /** Official store artwork, or null when only the typographic cover exists */
+  imageUrl: string | null
   rating: number | null
   price: number | null
   originalPrice: number | null
@@ -25,6 +27,7 @@ export interface ProductPage {
     genre: string | null
     description: string
     coverUrl: string
+    imageUrl: string | null
     releaseYear: number | null
     rating: number | null
   }
@@ -54,6 +57,7 @@ export interface BannerSlide {
   subline: string
   ctaLabel: string
   imageUrl: string
+  artUrl: string | null
   href: string
   fromPrice: number | null
 }
@@ -76,6 +80,8 @@ export interface QuoteLine {
   title: string
   slug: string
   coverUrl: string
+  /** Official store artwork, or null when only the typographic cover exists */
+  imageUrl: string | null
   platform: string
   region: string
   sellerName: string

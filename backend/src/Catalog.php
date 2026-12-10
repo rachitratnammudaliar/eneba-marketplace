@@ -21,7 +21,7 @@ final class Catalog
     private const QUERY_JOIN = 'CROSS JOIN (SELECT CAST(:q AS text) AS q, CAST(:qlike AS text) AS ql) qi';
 
     /** Card columns, read from the product_cards view (alias p). */
-    public const CARD_COLUMNS = 'p.id, p.slug, p.title, p.platform, p.region, p.category, p.cover_url, p.rating, p.release_year,
+    public const CARD_COLUMNS = 'p.id, p.slug, p.title, p.platform, p.region, p.category, p.cover_url, p.image_url, p.rating, p.release_year,
                                  p.min_price, p.original_price, p.any_min_price, p.offer_count, p.sold_out';
 
     /** Price used for filters and sorting: the in-stock price, or the last known price when sold out. */
@@ -184,6 +184,7 @@ final class Catalog
                 'genre' => $p['genre'],
                 'description' => $p['description'],
                 'coverUrl' => $p['cover_url'],
+                'imageUrl' => $p['image_url'],
                 'releaseYear' => $p['release_year'] !== null ? (int) $p['release_year'] : null,
                 'rating' => $p['rating'] !== null ? (float) $p['rating'] : null,
             ],
@@ -289,6 +290,7 @@ final class Catalog
             'region' => $r['region'],
             'category' => $r['category'],
             'coverUrl' => $r['cover_url'],
+            'imageUrl' => $r['image_url'],
             'rating' => $r['rating'] !== null ? (float) $r['rating'] : null,
             'price' => $price,
             'originalPrice' => $hasDiscount ? $orig : null,

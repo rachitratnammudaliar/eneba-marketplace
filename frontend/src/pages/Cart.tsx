@@ -66,7 +66,7 @@ export default function Cart() {
             ) : (
               <li key={l.offerId} className={`cart-line ${l.inStock ? '' : 'problem'}`}>
                 <Link to={`/p/${l.slug}`} className="cart-line-cover" tabIndex={-1} aria-hidden="true">
-                  <Cover coverUrl={l.coverUrl} title={l.title} size="sm" />
+                  <Cover coverUrl={l.coverUrl} imageUrl={l.imageUrl} title={l.title} size="sm" />
                 </Link>
                 <div className="cart-line-info">
                   <Link to={`/p/${l.slug}`} className="cart-line-title">{l.title}</Link>

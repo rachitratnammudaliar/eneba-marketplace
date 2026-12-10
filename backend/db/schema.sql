@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS products (
     category      TEXT        NOT NULL,   -- Game, Gift card, Subscription, DLC
     genre         TEXT,
     description   TEXT        NOT NULL,
-    cover_url     TEXT        NOT NULL,
+    cover_url     TEXT        NOT NULL,   -- "gradient:<hue>": typographic cover, always available
+    image_url     TEXT,                   -- official store artwork when the publisher's store has it
     release_year  INT,
     rating        NUMERIC(2,1),
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -141,15 +142,21 @@ CREATE TABLE IF NOT EXISTS rate_limits (
     expires_at TIMESTAMPTZ NOT NULL
 );
 
+-- ---------- Migrations for databases created before a column existed ----------
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT;
+
 -- ---------- Read models ----------
+-- Dropped and recreated on every start, because "SELECT p.*" picks up new product columns.
+DROP VIEW IF EXISTS product_cards;
+DROP VIEW IF EXISTS offer_stock;
 -- Stock per offer = unsold keys. Everything that shows a price reads from these views,
 -- so a sold-out seller can never set the "From" price, the discount or the offer count.
-CREATE OR REPLACE VIEW offer_stock AS
+CREATE VIEW offer_stock AS
 SELECT o.*,
        (SELECT count(*) FROM game_keys k WHERE k.offer_id = o.id AND k.sold_at IS NULL)::int AS stock
   FROM offers o;
 
-CREATE OR REPLACE VIEW product_cards AS
+CREATE VIEW product_cards AS
 SELECT p.*,
        best.price_cents          AS min_price,        -- cheapest offer that is in stock
        best.original_price_cents AS original_price,   -- list price of that same offer

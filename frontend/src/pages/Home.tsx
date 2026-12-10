@@ -79,7 +79,7 @@ function BannerBlock({ block }: { block: HomeBlock }) {
         </div>
       </div>
       <div className="banner-art" aria-hidden="true">
-        <Cover coverUrl={s.imageUrl} title={s.headline} size="lg" />
+        <Cover coverUrl={s.imageUrl} imageUrl={s.artUrl} title={s.headline} size="lg" />
       </div>
       {slides.length > 1 && (
         <div className="banner-dots" role="tablist" aria-label="Choose slide">

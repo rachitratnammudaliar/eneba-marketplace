@@ -53,18 +53,32 @@ function coverFace(title: string, category: string) {
   return { big: monogram(title), small: category === 'DLC' ? 'Add-on' : '' }
 }
 
-export function Cover({ coverUrl, title, platform, category = 'Game', size = 'md', showTitle = false }: {
-  coverUrl: string; title: string; platform?: string; category?: string; size?: 'sm' | 'md' | 'lg'; showTitle?: boolean
+export function Cover({ coverUrl, imageUrl, title, platform, category = 'Game', size = 'md', showTitle = false }: {
+  coverUrl: string; imageUrl?: string | null; title: string; platform?: string; category?: string; size?: 'sm' | 'md' | 'lg'; showTitle?: boolean
 }) {
+  // Official artwork when the store has it; if it fails to load, the typographic cover is still underneath
+  const [artFailed, setArtFailed] = useState(false)
+  const showArt = !!imageUrl && !artFailed
   const [hue, hue2] = curatedHue(coverUrl.startsWith('gradient:') ? Number(coverUrl.slice(9)) : 0)
   const face = coverFace(title, category)
   const kind = category === 'Gift card' ? 'gift' : category === 'Subscription' ? 'sub' : 'game'
   return (
-    <div className={`cover cover-${size} cover-${kind}`} style={{ '--h': hue, '--h2': hue2 } as CSSProperties} aria-hidden="true">
+    <div className={`cover cover-${size} cover-${kind} ${showArt ? 'has-art' : ''}`} style={{ '--h': hue, '--h2': hue2 } as CSSProperties} aria-hidden="true">
+      {showArt && (
+        <img
+          className="cover-art"
+          src={imageUrl!}
+          alt=""
+          loading={size === 'lg' ? 'eager' : 'lazy'}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setArtFailed(true)}
+        />
+      )}
       {platform && size !== 'sm' && <span className="cover-platform">{platform}</span>}
-      <span className="cover-big">{face.big}</span>
-      {face.small && size !== 'sm' && <span className="cover-small">{face.small}</span>}
-      {showTitle && <span className="cover-title">{title}</span>}
+      {!showArt && <span className="cover-big">{face.big}</span>}
+      {!showArt && face.small && size !== 'sm' && <span className="cover-small">{face.small}</span>}
+      {showTitle && !showArt && <span className="cover-title">{title}</span>}
     </div>
   )
 }
@@ -81,7 +95,7 @@ export function PlatformBadge({ platform, region }: { platform: string; region: 
 export function ProductCard({ p }: { p: Card }) {
   return (
     <Link to={`/p/${p.slug}`} className={`card ${p.soldOut ? 'is-sold-out' : ''}`}>
-      <Cover coverUrl={p.coverUrl} title={p.title} category={p.category} />
+      <Cover coverUrl={p.coverUrl} imageUrl={p.imageUrl} title={p.title} category={p.category} />
       <div className="card-body">
         <h3 className="card-title">{p.title}</h3>
         <PlatformBadge platform={p.platform} region={p.region} />
@@ -255,7 +269,7 @@ export function GlobalSearch() {
             {results.map((r, i) => (
               <li key={r.id} role="option" id={optionId(i)} aria-selected={i === active}>
                 <Link to={`/p/${r.slug}`} className={`search-item ${i === active ? 'active' : ''}`} tabIndex={-1} onMouseEnter={() => setActive(i)}>
-                  <Cover coverUrl={r.coverUrl} title={r.title} category={r.category} size="sm" />
+                  <Cover coverUrl={r.coverUrl} imageUrl={r.imageUrl} title={r.title} category={r.category} size="sm" />
                   <span className="search-item-text">
                     <span className="search-item-title">{r.title}</span>
                     <span className="search-item-meta">{r.platform}, {regionLabel(r.region)}</span>
@@ -410,7 +424,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="footer-inner">
           <div>
             <div className="logo footer-logo"><span className="logo-mark" aria-hidden="true">k</span><span className="logo-text">keynova</span></div>
-            <p>A demo marketplace in Eneba’s style, built by Rachit Ratnam Mudaliar for the Eneba internship assignment. Not affiliated with Eneba. Sellers, ratings and prices are demo data, payments are simulated with test cards and keys are fake.</p>
+            <p>A demo marketplace in Eneba’s style, built by Rachit Ratnam Mudaliar for the Eneba internship assignment. Not affiliated with Eneba. Sellers, ratings and prices are demo data, payments are simulated with test cards and keys are fake. Game artwork belongs to its publishers and is shown from the Steam store to identify each game.</p>
           </div>
           <nav className="footer-cols" aria-label="Footer">
             <div><b>Shop</b><Link to="/store">All products</Link><Link to="/store?sort=discount">Top deals</Link><Link to="/store?category=Gift%20card">Gift cards</Link></div>

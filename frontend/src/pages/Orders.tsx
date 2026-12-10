@@ -6,7 +6,7 @@ import { CheckIcon, CopyIcon, KeyIcon } from '../icons'
 import { useAuth } from '../state'
 
 interface OrderSummary { id: string; total: number; currency: string; status: string; createdAt: string; itemCount: number; titles: string }
-interface OrderItem { title: string; slug: string; coverUrl: string; platform: string; seller: string; price: number; key: string }
+interface OrderItem { title: string; slug: string; coverUrl: string; imageUrl: string | null; platform: string; seller: string; price: number; key: string }
 interface OrderDetail { id: string; total: number; currency: string; status: string; paymentRef: string; createdAt: string; items: OrderItem[] }
 
 const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -85,7 +85,7 @@ function KeyCard({ item }: { item: OrderItem }) {
 
   return (
     <article className="key-card">
-      <Cover coverUrl={item.coverUrl} title={item.title} size="sm" />
+      <Cover coverUrl={item.coverUrl} imageUrl={item.imageUrl} title={item.title} size="sm" />
       <div className="key-info">
         <h2 className="key-title"><Link to={`/p/${item.slug}`}>{item.title}</Link></h2>
         <p className="muted small">{item.platform} key, sold by {item.seller}, {formatPrice(item.price)}</p>

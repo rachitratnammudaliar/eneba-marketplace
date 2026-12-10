@@ -141,7 +141,7 @@ final class Checkout
             throw new HttpError(404, 'Order not found'); // same answer whether it doesn't exist or isn't yours
         }
         $items = Db::all(
-            'SELECT oi.product_title, oi.seller_name, oi.price_cents, p.slug, p.cover_url, p.platform,
+            'SELECT oi.product_title, oi.seller_name, oi.price_cents, p.slug, p.cover_url, p.image_url, p.platform,
                     k.key_ciphertext, k.key_nonce
                FROM order_items oi
                JOIN game_keys k ON k.id = oi.game_key_id
@@ -161,6 +161,7 @@ final class Checkout
                     'title' => $i['product_title'],
                     'slug' => $i['slug'],
                     'coverUrl' => $i['cover_url'],
+                    'imageUrl' => $i['image_url'],
                     'platform' => $i['platform'],
                     'seller' => $i['seller_name'],
                     'price' => (int) $i['price_cents'] / 100,
@@ -196,7 +197,7 @@ final class Checkout
         $ids = array_column($items, 'offerId');
         $ph = implode(',', array_fill(0, count($ids), '?'));
         $rows = Db::all(
-            "SELECT o.id, o.price_cents, o.original_price_cents, p.id AS product_id, p.title, p.slug, p.cover_url, p.platform, p.region,
+            "SELECT o.id, o.price_cents, o.original_price_cents, p.id AS product_id, p.title, p.slug, p.cover_url, p.image_url, p.platform, p.region,
                     s.name AS seller_name,
                     (SELECT count(*) FROM game_keys k WHERE k.offer_id = o.id AND k.sold_at IS NULL) AS stock
                FROM offers o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = o.seller_id
@@ -225,6 +226,7 @@ final class Checkout
                 'title' => $r['title'],
                 'slug' => $r['slug'],
                 'coverUrl' => $r['cover_url'],
+                'imageUrl' => $r['image_url'],
                 'platform' => $r['platform'],
                 'region' => $r['region'],
                 'sellerName' => $r['seller_name'],

@@ -66,7 +66,7 @@ export default function Product() {
       </nav>
 
       <div className="product-top">
-        <Cover coverUrl={p.coverUrl} title={p.title} platform={p.platform} category={p.category} size="lg" showTitle />
+        <Cover coverUrl={p.coverUrl} imageUrl={p.imageUrl} title={p.title} platform={p.platform} category={p.category} size="lg" showTitle />
         <div className="product-info">
           <h1>{p.title}</h1>
           <PlatformBadge platform={p.platform} region={p.region} />

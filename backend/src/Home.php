@@ -54,7 +54,7 @@ final class Home
     {
         $rows = Db::all(
             'SELECT b.id, b.headline, b.subline, b.cta_label, b.image_url, b.link_url,
-                    p.slug, p.min_price, p.sold_out
+                    p.slug, p.min_price, p.sold_out, p.image_url AS art_url
                FROM banners b LEFT JOIN product_cards p ON p.id = b.product_id
               WHERE b.active ORDER BY b.position'
         );
@@ -64,6 +64,7 @@ final class Home
             'subline' => $r['subline'],
             'ctaLabel' => $r['cta_label'],
             'imageUrl' => $r['image_url'],
+            'artUrl' => $r['art_url'],
             'href' => $r['slug'] !== null ? '/p/' . $r['slug'] : ($r['link_url'] ?: '/store'),
             'fromPrice' => $r['slug'] !== null && !$r['sold_out'] ? (int) $r['min_price'] / 100 : null,
         ], $rows)], 60);

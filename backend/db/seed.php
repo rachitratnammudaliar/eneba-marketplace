@@ -23,8 +23,82 @@ if ($fresh) {
 }
 $pdo->exec(file_get_contents(__DIR__ . '/schema.sql'));
 
+// Official store artwork (portrait library capsules from the Steam store CDN), matched by slug fragment.
+// Products without one (Nintendo and PlayStation exclusives, gift cards, subscriptions, DLC) keep the typographic cover.
+$artwork = [
+    'cyberpunk-2077' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/6399de67cce3cecadce7900e03f6e09ff910a235/library_capsule.jpg?t=1794474878',
+    'witcher' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/292030/dd1c19c4e41b120ddfa35734cc31f79254c25082/library_capsule.jpg?t=1793900434',
+    'elden-ring' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg?t=1790290043',
+    'baldur' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/library_600x900.jpg?t=1777363040',
+    'red-dead' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/library_600x900.jpg?t=1759502961',
+    'grand-theft' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/library_600x900.jpg?t=1765387725',
+    'hogwarts' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/990080/dca9bb926befe37ff9754e3336cd9fe4c969c1e9/library_capsule.jpg?t=1790708992',
+    'starfield' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1716740/library_600x900.jpg?t=1786648030',
+    'forza-horizon-5' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1551360/library_600x900.jpg?t=1788546569',
+    'halo-infinite' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1240440/5c09b42d3b89901b78c322bb366bb34a1123f468/library_capsule.jpg?t=1774464322',
+    'god-of-war' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2322010/library_600x900.jpg?t=1776465233',
+    'spider-man' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2651280/6fa28738ef8cde05390d3f0a9b942185b5763cbd/library_600x900.jpg?t=1763569811',
+    'battlefield' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1517290/e68a8598b5c60d8188968f2da0da941f4834d5b2/library_600x900.jpg?t=1777324359',
+    'assassin' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3035570/60f638c4278782727586f112f9ef2e927c1463f2/library_600x900.jpg?t=1792777978',
+    'far-cry-6' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2369390/library_600x900.jpg?t=1793372616',
+    'rainbow' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/359550/5878a9291aaf2334e08424c6db8e9635d9fa05b4/library_capsule.jpg?t=1796294343',
+    'counter-strike' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/library_600x900.jpg?t=1793054556',
+    'stardew' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/413150/library_600x900.jpg?t=1786554168',
+    'hades-ii' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145350/2ba105370a00877459144db0dd68af5f2d338429/library_capsule.jpg?t=1779901265',
+    'silksong' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/93637c34351160eaa7d7ff0cce69cb4312abb819/library_capsule.jpg?t=1776125736',
+    'palworld' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1623730/f85c38b444047c686d44eea5f649c9ae761fd06a/library_capsule.jpg?t=1796374668',
+    'wukong' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/library_600x900.jpg?t=1760601605',
+    'helldivers' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/553850/8e19ddf4d639bfdd03f258279a74fd53d4d90adb/library_capsule.jpg?t=1796723888',
+    'sea-of-thieves' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1172620/library_600x900.jpg?t=1793617680',
+    'diablo' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2344520/94a971a57dbfc1a8d9ddcb3ec39cfd93e2418d23/library_capsule.jpg?t=1796148026',
+    'black-ops-6' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4384550/e88de53b958760b68c081ec3e2ee1ddea2b5ceb7/library_capsule.jpg?t=1783699904',
+    'fc-26' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3405690/3e62e7456809a5cf182104711ed7465762d3b5fb/library_capsule.jpg?t=1789751159',
+    'football-manager' => 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3551340/834e08ae1ca124e7c439f933ff2bf73e612664aa/library_capsule.jpg?t=1796038873',
+];
+$artFor = function (string $slug, string $category) use ($artwork): ?string {
+    if ($category !== 'Game') {
+        return null;
+    }
+    foreach ($artwork as $fragment => $url) {
+        if (str_contains($slug, $fragment)) {
+            return $url;
+        }
+    }
+    return null;
+};
+
+// Homepage blocks: order and titles come from the database, not the frontend
+$blocks = [
+    ['banner', 'Featured', 1, '{}'],
+    ['bestsellers', 'Bestsellers', 2, '{}'],
+    ['search_tips', 'Search like a gamer', 3, '{"examples":["gta","cod","bg3","witchr","zelda","fc"]}'],
+    ['deals', 'Top deals', 4, '{}'],
+    ['new_releases', 'New releases', 5, '{}'],
+    ['platform_picks', 'Best on Xbox', 6, '{"platform":"Xbox"}'],
+];
+
+/** Artwork and homepage layout are configuration: synced on every start, also on an already seeded database. */
+function syncConfig(array $blocks, callable $artFor): void
+{
+    foreach (Db::all('SELECT id, slug, category FROM products') as $p) {
+        Db::exec('UPDATE products SET image_url = ? WHERE id = ?', [$artFor($p['slug'], $p['category']), $p['id']]);
+    }
+    // Rewritten only when the layout changed, so block ids (used in cached URLs) stay stable
+    $current = array_map(fn ($b) => [$b['block_type'], $b['title'], (int) $b['position'], json_encode(json_decode($b['config'], true))],
+        Db::all('SELECT block_type, title, position, config FROM home_blocks ORDER BY position'));
+    $wanted = array_map(fn ($b) => [$b[0], $b[1], $b[2], json_encode(json_decode($b[3], true))], $blocks);
+    if ($current === $wanted) {
+        return;
+    }
+    Db::exec('DELETE FROM home_blocks');
+    foreach ($blocks as [$type, $title, $pos, $config]) {
+        Db::exec('INSERT INTO home_blocks (block_type, title, position, config) VALUES (?, ?, ?, ?::jsonb)', [$type, $title, $pos, $config]);
+    }
+}
+
 if ((int) Db::one('SELECT count(*) AS c FROM products')['c'] > 0) {
-    echo "Already seeded. Use --fresh to reseed.\n";
+    syncConfig($blocks, $artFor);
+    echo "Already seeded; artwork and homepage blocks synced. Use --fresh to reseed.\n";
     exit(0);
 }
 
@@ -119,9 +193,9 @@ foreach ($products as $i => [$title, $platform, $region, $category, $genre, $yea
     $slug = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT', $title))), '-');
     $hue = (crc32($slug) % 360);
     $pid = (int) Db::one(
-        'INSERT INTO products (slug, title, keywords, platform, region, category, genre, description, cover_url, release_year, rating)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
-        [$slug, $title, $aliases[$title] ?? '', $platform, $region, $category, $genre, $descriptions[$genre], "gradient:$hue", $year, $rating]
+        'INSERT INTO products (slug, title, keywords, platform, region, category, genre, description, cover_url, image_url, release_year, rating)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+        [$slug, $title, $aliases[$title] ?? '', $platform, $region, $category, $genre, $descriptions[$genre], "gradient:$hue", $artFor($slug, $category), $year, $rating]
     )['id'];
     $productIds[$slug] = $pid;
 
@@ -151,18 +225,6 @@ foreach ($products as $i => [$title, $platform, $region, $category, $genre, $yea
     }
 }
 
-// Homepage blocks: order and titles come from the database, not the frontend
-$blocks = [
-    ['banner', 'Featured', 1, '{}'],
-    ['bestsellers', 'Bestsellers', 2, '{}'],
-    ['search_tips', 'Search like a gamer', 3, '{"examples":["gta","cod","bg3","witchr","zelda","fc"]}'],
-    ['deals', 'Top deals', 4, '{}'],
-    ['new_releases', 'New releases', 5, '{}'],
-    ['platform_picks', 'Best on Xbox', 6, '{"platform":"Xbox"}'],
-];
-foreach ($blocks as [$type, $title, $pos, $config]) {
-    Db::exec('INSERT INTO home_blocks (block_type, title, position, config) VALUES (?, ?, ?, ?::jsonb)', [$type, $title, $pos, $config]);
-}
 
 // Banners hold no prices: the API adds the live "from" price, so the copy can never go stale.
 $banners = [
@@ -176,6 +238,7 @@ foreach ($banners as $i => [$headline, $sub, $cta, $slug, $link, $img]) {
         [$headline, $sub, $cta, $slug ? $productIds[$slug] : null, $link, $img, $i + 1]);
 }
 
+syncConfig($blocks, $artFor);
 $pdo->commit();
 
 $counts = Db::one('SELECT (SELECT count(*) FROM products) p, (SELECT count(*) FROM offers) o, (SELECT count(*) FROM game_keys) k');

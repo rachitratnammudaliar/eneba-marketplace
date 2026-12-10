@@ -5,8 +5,9 @@ import { useAuth } from '../state'
 import { CheckIcon } from '../icons'
 
 /** Only allow redirects to our own pages (prevents open-redirect via ?next=https://evil.com) */
+// Only a local path is allowed after login. "//evil.com" and "/\evil.com" are other sites to a browser.
 function safeNext(next: string | null) {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/'
+  return next && /^\/(?![/\\])/.test(next) ? next : '/'
 }
 
 export function Login() {

@@ -15,7 +15,7 @@ namespace App;
  */
 final class Auth
 {
-    private const COOKIE = 'eneba_session';
+    private const COOKIE = 'keynova_session';
     private const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days
     private const MAX_FAILS_PER_EMAIL = 5;
     private const MAX_FAILS_PER_IP = 20;

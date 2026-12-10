@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API tests (PHP + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: keynova
+          POSTGRES_PASSWORD: keynova
+          POSTGRES_DB: keynova
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U keynova" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://keynova:keynova@127.0.0.1:5432/keynova
+      FRONTEND_ORIGIN: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, sodium
+          coverage: none
+      - name: Lint PHP
+        run: find backend -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Seed a fresh database
+        working-directory: backend
+        run: |
+          # A throwaway key for this run only; the real one lives in Render
+          export KEY_ENCRYPTION_KEY=$(php -r 'echo base64_encode(random_bytes(32));')
+          echo "KEY_ENCRYPTION_KEY=$KEY_ENCRYPTION_KEY" >> "$GITHUB_ENV"
+          php db/seed.php --fresh
+      - name: Start the API
+        working-directory: backend
+        run: |
+          php -S 127.0.0.1:8080 -t public > /tmp/api.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8080/api/health && break; sleep 0.5; done
+      - name: Run API tests
+        working-directory: backend
+        run: php tests/api_test.php
+      - name: Server log on failure
+        if: failure()
+        run: cat /tmp/api.log
+
+  frontend:
+    name: Frontend type-check and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Dependency audit (production, high and above)
+        run: npm audit --omit=dev --audit-level=high
