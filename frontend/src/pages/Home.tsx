@@ -103,7 +103,8 @@ function BannerBlock({ block }: { block: HomeBlock }) {
 /** A strip of example searches (short names and typos) from the server, to show off the smart search. */
 function SearchTipsBlock({ block }: { block: HomeBlock }) {
   const { data } = useBlockData<{ tips: SearchTip[] }>(block.endpoint)
-  if (!data || data.tips.length === 0) return null
+  if (!data) return <div className="tips skeleton" aria-hidden="true" />
+  if (data.tips.length === 0) return null
   return (
     <section className="tips" aria-labelledby={`tips-${block.id}`}>
       <div className="tips-head">

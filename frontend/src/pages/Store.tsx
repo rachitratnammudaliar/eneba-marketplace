@@ -152,7 +152,7 @@ export default function Store() {
           </button>
           <label className="sort">
             <span>Sort by</span>
-            <select value={params.get('sort') ?? 'relevance'} onChange={(e) => update({ sort: e.target.value })}>
+            <select aria-label="Sort by" value={params.get('sort') ?? 'relevance'} onChange={(e) => update({ sort: e.target.value })}>
               {SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
           </label>

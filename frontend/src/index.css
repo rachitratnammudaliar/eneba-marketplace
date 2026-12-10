@@ -81,7 +81,7 @@ s { text-decoration-thickness: 1px; }
 
 .container { width: 100%; max-width: var(--container); margin: 0 auto; padding: 28px 24px 64px; }
 .container.narrow { max-width: 820px; }
-.main { flex: 1; outline: none; }
+.main { flex: 1; outline: none; min-height: 100vh; } /* footer starts below the fold, so loading content doesn't push it around */
 .center { display: grid; place-items: center; min-height: 40vh; }
 .muted { color: var(--muted); }
 .small { font-size: .875rem; }
@@ -208,7 +208,7 @@ s { text-decoration-thickness: 1px; }
 
 /* ---------- Home ---------- */
 .home { display: grid; gap: 44px; }
-.banner { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 32px; min-height: 340px; padding: 44px 48px; border-radius: var(--radius-lg); background: var(--brand); overflow: hidden; box-shadow: var(--shadow); }
+.banner { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 32px; min-height: 412px; padding: 44px 48px; border-radius: var(--radius-lg); background: var(--brand); overflow: hidden; box-shadow: var(--shadow); }
 .banner-content { position: relative; z-index: 1; display: grid; gap: 14px; justify-items: start; }
 .banner-content h2 { font-size: clamp(2.2rem, 1.6rem + 2.4vw, 3.6rem); letter-spacing: -0.03em; }
 .banner-content p { color: var(--text-2); font-size: 1.15rem; max-width: 40ch; }
@@ -221,12 +221,13 @@ s { text-decoration-thickness: 1px; }
 .row-deals h2 { display: flex; align-items: center; gap: 10px; }
 .row-deals h2 svg { color: var(--accent); }
 .row-deals .discount { font-size: .95rem; padding: 3px 8px; }
+.tips.skeleton { min-height: 182px; }
 .banner-art .cover { box-shadow: var(--shadow-lift); }
 .banner-dots { position: absolute; left: 48px; bottom: 16px; display: flex; gap: 4px; }
 .banner-dots button { width: 36px; height: 44px; border: 0; padding: 0; background: none; position: relative; }
 .banner-dots button::after { content: ""; position: absolute; left: 3px; right: 3px; top: 20px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .35); transition: background-color .2s var(--ease); }
 .banner-dots button.active::after { background: var(--accent); }
-.banner.skeleton { min-height: 340px; border-radius: var(--radius-lg); }
+.banner.skeleton { min-height: 412px; border-radius: var(--radius-lg); }
 
 .tips { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 28px; align-items: center; padding: 22px 24px; border-radius: var(--radius-lg); background: var(--bg-2); border: 1px solid var(--line); }
 .tips-head { display: flex; gap: 14px; align-items: center; color: var(--accent); }
@@ -455,6 +456,7 @@ select:hover, .price-inputs input:hover { border-color: var(--muted-2); }
   .subnav-inner { padding: 6px 10px; }
   .home { gap: 34px; }
   .banner { grid-template-columns: minmax(0, 1fr); padding: 28px 22px 48px; min-height: 0; }
+  .banner.skeleton { min-height: 250px; }
   .banner-art { display: none; }
   .banner-dots { left: 18px; bottom: 10px; }
   .tips { grid-template-columns: minmax(0, 1fr); padding: 18px; }
