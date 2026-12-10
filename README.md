@@ -56,7 +56,7 @@ Prices shown anywhere come from two SQL views, `offer_stock` and `product_cards`
 
 ### Search
 
-Search runs in PostgreSQL. A query matches if the title contains it, if it starts a word in the title, if it equals a known short name (`keywords` column: gta, cod, bg3…), or if trigram `word_similarity` is high enough to catch a typo. Results are ranked by those signals in that order. When nothing contains the query and the best result came from fuzzy matching, the API returns `didYouMean`, and the site says which title it matched.
+Search runs in PostgreSQL. A product matches if its title or alias keywords (`gta`, `cod`, `bg3`…) contain the query, or if `pg_trgm` similarity is high enough to catch a typo. Ranking, highest first: the title starts with the query, a word in the title starts with it, an alias matches, the title contains it, then the fuzzy score. When nothing contains the query and the best result came from fuzzy matching, the API returns `didYouMean`, and the site says which title it matched.
 
 ### API
 
