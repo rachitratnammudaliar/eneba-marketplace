@@ -195,7 +195,7 @@ export default function Store() {
           )}
           {list && list.items.length > 0 && (
             <div className={`grid ${loading ? 'dim' : ''}`} aria-busy={loading}>
-              {list.items.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 4} />)}
+              {list.items.map((p, i) => <ProductCard key={p.id} p={p} priority={i < 2} />)}
             </div>
           )}
           {list && list.totalPages > 1 && (

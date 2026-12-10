@@ -110,6 +110,16 @@ cd backend && php db/seed.php --fresh && php tests/api_test.php
 
 GitHub Actions runs these tests against a PostgreSQL service on every push, then type-checks and builds the frontend and runs `npm audit`. A second workflow pings the API every 10 minutes so Render's free plan doesn't put it to sleep.
 
+## Lighthouse
+
+Measured on the live site, 10 December 2026:
+
+| Page | Mobile (perf / a11y / best practices / SEO) | Desktop |
+|---|---|---|
+| Home | 99 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+| Store | 99 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+| Product | 99 / 100 / 100 / 100 | 100 / 100 / 100 / 100 |
+
 ## Deployment
 
 - **Render** builds `backend/Dockerfile` from `render.yaml`. On every start the container applies `schema.sql` and runs `seed.php`. The seed fills an empty database once, and after that only syncs artwork and homepage blocks. Render generates `KEY_ENCRYPTION_KEY` itself, so the master key exists only in Render's environment.
@@ -118,7 +128,7 @@ GitHub Actions runs these tests against a PostgreSQL service on every push, then
 
 ## Credits
 
-- Game artwork belongs to its publishers. It is loaded from the Steam store's CDN to identify each game and is not stored in this repository. Games without Steam artwork, gift cards and subscriptions use typographic covers.
+- Game artwork belongs to its publishers. It comes from the Steam store's CDN to identify each game, is resized to AVIF/WebP by Vercel's image optimizer, and is not stored in this repository. Games without Steam artwork, gift cards and subscriptions use typographic covers.
 - Fonts: Figtree and Bricolage Grotesque (SIL Open Font License), self-hosted.
 - Visual style follows eneba.com for the assignment. No Eneba logo or assets are used.
 

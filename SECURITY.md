@@ -45,7 +45,7 @@ Keynova sells things that are worth money the moment they are seen: game keys. M
 
 | Measure | Where |
 |---|---|
-| Site CSP: `default-src 'self'`, no inline scripts, images only from the site and the Steam store CDN, `frame-ancestors 'none'`. | `frontend/vercel.json` |
+| Site CSP: `default-src 'self'`, no inline scripts, images only from the site itself (store artwork is fetched and resized by Vercel's image optimizer, which only accepts Steam's artwork path), `frame-ancestors 'none'`. | `frontend/vercel.json` |
 | API CSP `default-src 'none'`, plus `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, HSTS, `Referrer-Policy` and `Permissions-Policy`. | `Http::securityHeaders()`, `vercel.json` |
 | React escapes all output. There is no `dangerouslySetInnerHTML` anywhere. | `frontend/src` |
 | After login, a redirect target must be a local path (`/…`, never `//…` or `/\…`), so it can't be used as an open redirect. | `pages/Auth.tsx` |

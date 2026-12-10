@@ -35,6 +35,14 @@ export function monogram(full: string) {
   return words.slice(0, words.length >= 3 ? 3 : 2).map((w) => w[0].toUpperCase()).join('')
 }
 
+/**
+ * Store artwork is resized and converted to AVIF/WebP by Vercel's image optimizer in production
+ * (a 600x900 JPEG becomes a ~15 KB file at card size). In local development the original is used.
+ */
+function artSrc(url: string, width: 256 | 640) {
+  return import.meta.env.DEV ? url : `/_vercel/image?url=${encodeURIComponent(url)}&w=${width}&q=75`
+}
+
 // Cover hues come from a curated set that stays clear of the purple page and the purple banner,
 // and avoids the muddy olive and brown a random hue can produce.
 // Each pair is [top plane, bottom plane]; the dark bottom plane stays in blue to violet, never brown.
@@ -69,7 +77,7 @@ export function Cover({ coverUrl, imageUrl, title, platform, category = 'Game', 
       {showArt && (
         <img
           className="cover-art"
-          src={imageUrl!}
+          src={artSrc(imageUrl!, size === 'lg' ? 640 : 256)}
           alt=""
           loading={priority || size === 'lg' ? 'eager' : 'lazy'}
           fetchPriority={priority || size === 'lg' ? 'high' : 'auto'}
